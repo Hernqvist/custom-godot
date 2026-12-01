@@ -4643,6 +4643,30 @@ void AnimationTrackEditor::insert_node_value_key(Node *p_node, const String &p_p
 
 	bool inserted = false;
 
+	// A Node3D's rotation is keyed into its Rotation 3D track if it has one, rather than into a
+	// new Value track that would compete with it. Sub-resources' properties are left alone.
+	Node3D *node_3d = Object::cast_to<Node3D>(p_node);
+	if (node_3d && history->get_path_size() <= 1 && (p_property == "rotation" || p_property == "rotation_degrees" || p_property == "quaternion")) {
+		const NodePath node_path = root->get_path_to(p_node, true);
+		for (int i = 0; i < animation->get_track_count(); i++) {
+			if (animation->track_get_type(i) != Animation::TYPE_ROTATION_3D || animation->track_get_path(i) != node_path) {
+				continue;
+			}
+
+			InsertData id;
+			id.path = node_path;
+			id.track_idx = i;
+			id.value = node_3d->get_quaternion();
+			id.type = Animation::TYPE_ROTATION_3D;
+			// TRANSLATORS: This describes the target of new animation track, will be inserted into another string.
+			id.query = vformat(TTR("node '%s'"), p_node->get_name());
+			id.advance = p_advance;
+			// Dialog insert.
+			_query_insert(id);
+			inserted = true;
+		}
+	}
+
 	for (int i = 0; i < animation->get_track_count(); i++) {
 		if (animation->track_get_type(i) == Animation::TYPE_VALUE) {
 			if (animation->track_get_path(i) != np) {
